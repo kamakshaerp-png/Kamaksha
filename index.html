@@ -741,8 +741,9 @@
 
     <!-- Focus Mode Back Bar (shown whenever any module is opened) -->
     <div id="focusBackBar" class="hidden flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-xl px-3 py-2 shadow-sm">
-      <button type="button" id="focusBackHomeBtn" class="inline-flex items-center gap-1.5 bg-[#0f524a] hover:bg-teal-900 text-amber-300 text-xs font-extrabold px-3 py-1.5 rounded-lg shadow-sm">← 🏠 Dashboard</button>
-      <span id="focusActiveModuleTitle" class="text-xs font-extrabold text-slate-800 truncate"></span>
+      <button type="button" id="focusBackHomeBtn" class="inline-flex items-center gap-1.5 bg-[#0f524a] hover:bg-teal-900 text-amber-300 text-xs font-extrabold px-3 py-1.5 rounded-lg shadow-sm shrink-0">← 🏠 Dashboard</button>
+      <span id="focusActiveModuleTitle" class="text-xs font-extrabold text-slate-800 truncate flex-1 text-center"></span>
+      <button type="button" id="focusShareWaBtn" class="inline-flex items-center gap-1 bg-[#128C7E] hover:bg-emerald-800 text-white text-xs font-extrabold px-3 py-1.5 rounded-lg shadow-sm shrink-0" title="हे मॉड्यूल WhatsApp वर शेअर करा">📲 WhatsApp</button>
     </div>
 
     <!-- Module Tabs -->
@@ -1619,7 +1620,7 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
           <input id="rtStaffName" type="text" placeholder="Staff Name (e.g. Rajesh)" class="sm:col-span-3 border border-slate-200 bg-white rounded-lg px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-600" />
-          <input id="rtStopNote" type="text" placeholder="Village / Plot / Note (Optional)" class="sm:col-span-4 border border-slate-200 bg-white rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600" />
+          <input id="rtStopNote" type="text" placeholder="आजचा टूर प्लॅन * (उदा. Kingaon Raja → Warphal → Jalna)" class="sm:col-span-4 border border-slate-200 bg-white rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600" />
           <div class="sm:col-span-5 flex flex-wrap gap-1.5">
             <button type="button" id="rtStartBtn" class="flex-1 min-w-[90px] bg-[#0f524a] hover:bg-teal-900 text-white text-xs font-bold py-2 px-2.5 rounded-lg shadow-sm">▶ Start Duty</button>
             <button type="button" id="rtStopAddBtn" class="hidden" aria-hidden="true" tabindex="-1"></button>
@@ -1627,6 +1628,20 @@
           </div>
         </div>
 
+        
+        <div id="rtEndPhotoBar" class="rounded-xl border border-rose-200 bg-rose-50/60 p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img id="rtEndPhotoPreview" src="" alt="" class="hidden w-11 h-11 rounded-lg object-cover border border-rose-300 shrink-0 cursor-pointer" onclick="window.openPhotoZoom && window.openPhotoZoom(this.src, 'End Duty Photo')" />
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-800">📸 End Duty Photo (ड्युटी संपल्याचा लाईव्ह लोकेशन फोटो *)</div>
+              <div id="rtEndPhotoStatus" class="text-[11px] font-semibold text-rose-700 truncate">End Duty करण्यापूर्वी फोटो आवश्यक</div>
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer shrink-0 shadow-sm">
+            <span>📷 फोटो काढा</span>
+            <input type="file" id="rtEndPhotoInput" accept="image/*" capture="environment" class="hidden" />
+          </label>
+        </div>
         <div id="rtLiveStatusBar" class="rounded-xl border border-teal-200 bg-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 min-w-0">
             <span id="rtLiveDot" class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0"></span>
@@ -1828,6 +1843,7 @@
           <button type="button" id="adCallBtn" class="hidden px-3 py-2 text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-xl shadow-sm">Call</button>
           <button type="button" id="adPrintBtn" class="hidden px-3 py-2 text-sm font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-xl shadow-sm">Print / PDF</button>
           <button type="button" id="adWaShareBtn" class="hidden px-4 py-2 text-sm font-semibold bg-[#25D366] hover:bg-emerald-600 text-white rounded-xl shadow-sm">WhatsApp</button>
+          <button type="button" id="adShareWaBtn" class="px-4 py-2 text-sm font-bold bg-[#128C7E] hover:bg-emerald-800 text-white rounded-xl shadow-sm whitespace-nowrap">📲 WhatsApp</button>
           <button type="button" id="adClearBtn" class="px-4 py-2 text-sm font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl">Clear</button>
         </div>
 
@@ -6525,6 +6541,7 @@
               <td class="px-3 py-2.5 text-right">₹${Math.round(sub).toLocaleString("en-IN")}</td>
               <td class="px-3 py-2.5 text-right bg-emerald-50/50 font-bold text-emerald-800">₹${Math.round(gTotal).toLocaleString("en-IN")}</td>
               <td class="px-3 py-2.5 text-right sticky right-0 bg-white border-l border-slate-100">
+                <button data-sdwa-id="${esc(r.id)}" class="sdwa-btn text-xs font-semibold text-[#128C7E] hover:text-emerald-900 px-2 py-1 rounded hover:bg-emerald-50">WA</button>
                 <button data-sdprint-id="${esc(r.id)}" class="sdprint-btn text-xs font-semibold text-sky-700 hover:text-sky-900 px-2 py-1 rounded hover:bg-sky-50">Print</button>
                 <button data-sdedit-id="${esc(r.id)}" class="sdedit-btn text-xs font-semibold text-emerald-700 hover:text-emerald-900 px-2 py-1 rounded hover:bg-emerald-50">Edit</button>
                 <button data-sddel-id="${esc(r.id)}" class="sddel-btn text-xs font-semibold text-rose-600 hover:text-rose-800 px-2 py-1 rounded hover:bg-rose-50">Delete</button>
@@ -6533,6 +6550,7 @@
           `;
         }).join("");
 
+        tbody.querySelectorAll(".sdwa-btn").forEach(btn => btn.addEventListener("click", () => window.shareSeedDispWhatsApp && window.shareSeedDispWhatsApp(btn.dataset.sdwaId)));
         tbody.querySelectorAll(".sdprint-btn").forEach(btn => btn.addEventListener("click", () => openPrintInvoice(btn.dataset.sdprintId)));
         tbody.querySelectorAll(".sdedit-btn").forEach(btn => btn.addEventListener("click", () => openEditSeedDispModal(btn.dataset.sdeditId)));
         tbody.querySelectorAll(".sddel-btn").forEach(btn => btn.addEventListener("click", () => openDeleteSeedDispModal(btn.dataset.sddelId)));
@@ -7329,6 +7347,7 @@
               <td class="px-3 py-2.5 text-right bg-sky-50/40">${fmtNum(sum("malePP"))}</td>
               <td class="px-3 py-2.5 text-right bg-pink-50/40">${fmtNum(sum("femalePP"))}</td>
               <td class="px-3 py-2.5 text-right sticky right-0 bg-white border-l border-slate-100">
+                <button data-tvwa-id="${esc(v.id)}" class="tvwa-btn text-xs font-semibold text-[#128C7E] hover:text-emerald-900 px-2 py-1 rounded hover:bg-emerald-50">WA</button>
                 <button data-tvprint-id="${esc(v.id)}" class="tvprint-btn text-xs font-semibold text-sky-700 hover:text-sky-900 px-2 py-1 rounded hover:bg-sky-50">Print</button>
                 <button data-tvedit-id="${esc(v.id)}" class="tvedit-btn text-xs font-semibold text-emerald-700 hover:text-emerald-900 px-2 py-1 rounded hover:bg-emerald-50">Edit</button>
                 <button data-tvdel-id="${esc(v.id)}" class="tvdel-btn text-xs font-semibold text-rose-600 hover:text-rose-800 px-2 py-1 rounded hover:bg-rose-50">Delete</button>
@@ -7336,6 +7355,7 @@
             </tr>
           `;
         }).join("");
+        tbody.querySelectorAll(".tvwa-btn").forEach(btn => btn.addEventListener("click", () => window.shareTvWhatsApp && window.shareTvWhatsApp(btn.dataset.tvwaId)));
         tbody.querySelectorAll(".tvprint-btn").forEach(btn => btn.addEventListener("click", () => openPrintVoucher(btn.dataset.tvprintId)));
         tbody.querySelectorAll(".tvedit-btn").forEach(btn => btn.addEventListener("click", () => openEditTvModal(btn.dataset.tveditId)));
         tbody.querySelectorAll(".tvdel-btn").forEach(btn => btn.addEventListener("click", () => openDeleteTvModal(btn.dataset.tvdelId)));
@@ -7622,6 +7642,7 @@
               <td class="px-3 py-2.5 text-right bg-sky-50/40">${sum("malePP") ? fmtNum(sum("malePP")) : "-"}</td>
               <td class="px-3 py-2.5 text-right bg-pink-50/40">${sum("femalePP") ? fmtNum(sum("femalePP")) : "-"}</td>
               <td class="px-3 py-2.5 text-right sticky right-0 bg-white border-l border-slate-100">
+                <button data-sdlwa-id="${esc(d.id)}" class="sdlwa-btn text-xs font-semibold text-[#128C7E] hover:text-emerald-900 px-2 py-1 rounded hover:bg-emerald-50">WA</button>
                 <button data-sdlprint-id="${esc(d.id)}" class="sdlprint-btn text-xs font-semibold text-sky-700 hover:text-sky-900 px-2 py-1 rounded hover:bg-sky-50">Print</button>
                 <button data-sdledit-id="${esc(d.id)}" class="sdledit-btn text-xs font-semibold text-emerald-700 hover:text-emerald-900 px-2 py-1 rounded hover:bg-emerald-50">Edit</button>
                 <button data-sdldel-id="${esc(d.id)}" class="sdldel-btn text-xs font-semibold text-rose-600 hover:text-rose-800 px-2 py-1 rounded hover:bg-rose-50">Delete</button>
@@ -7629,6 +7650,7 @@
             </tr>
           `;
         }).join("");
+        tbody.querySelectorAll(".sdlwa-btn").forEach(btn => btn.addEventListener("click", () => window.shareSdlWhatsApp && window.shareSdlWhatsApp(btn.dataset.sdlwaId)));
         tbody.querySelectorAll(".sdlprint-btn").forEach(btn => btn.addEventListener("click", () => openPrintSdl(btn.dataset.sdlprintId)));
         tbody.querySelectorAll(".sdledit-btn").forEach(btn => btn.addEventListener("click", () => openEditSdlModal(btn.dataset.sdleditId)));
         tbody.querySelectorAll(".sdldel-btn").forEach(btn => btn.addEventListener("click", () => openDeleteSdlModal(btn.dataset.sdldelId)));
@@ -15469,9 +15491,16 @@ function dailyRefreshAllCompanyExcel() {
       }
       function extractDateStr(val) {
         if (!val) return "";
-        const s = String(val);
-        const iso = s.match(/(\d{4}-\d{2}-\d{2})/);
-        if (iso) return iso[1];
+        const s = String(val).trim();
+        const iso = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+        if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+        // Support Indian DD/MM/YYYY format (e.g. "29/12/2026, 23:18:00")
+        const dmy = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+        if (dmy) {
+          const dd = String(dmy[1]).padStart(2, "0");
+          const mm = String(dmy[2]).padStart(2, "0");
+          return `${dmy[3]}-${mm}-${dd}`;
+        }
         const d = new Date(s);
         if (!isNaN(d.getTime())) {
           const pad = n => String(n).padStart(2, "0");
@@ -15711,7 +15740,7 @@ function dailyRefreshAllCompanyExcel() {
         reader.onload = () => {
           const img = new Image();
           img.onload = () => {
-            const maxW = 900;
+            const maxW = 640;
             const scale = img.width > maxW ? (maxW / img.width) : 1;
             const c = document.createElement("canvas");
             c.width = Math.round(img.width * scale);
@@ -15730,7 +15759,7 @@ function dailyRefreshAllCompanyExcel() {
               ctx.fillStyle = "#ffffff";
               ctx.font = `${Math.max(12, Math.round(c.width * 0.022))}px sans-serif`;
               ctx.fillText(gpsTxt, 12, c.height - barH + Math.round(barH * 0.80));
-              daPhotoData = c.toDataURL("image/jpeg", 0.72);
+              daPhotoData = c.toDataURL("image/jpeg", 0.58);
               if (prev) { prev.src = daPhotoData; prev.classList.remove("hidden"); }
               if (st) st.textContent = "✅ फोटो तयार (वॉटरमार्कसह)";
             };
@@ -15768,7 +15797,12 @@ function dailyRefreshAllCompanyExcel() {
           date: todayIso(),
           dateTime: new Date().toLocaleString()
         });
-        try { localStorage.setItem(WORK_KEY, JSON.stringify(arr.slice(0, 150))); } catch(err) {}
+        try {
+          localStorage.setItem(WORK_KEY, JSON.stringify(arr.slice(0, 120)));
+        } catch(err) {
+          alert("⚠️ फोन स्टोरेज भरले आहे! काही जुने फोटो/नोंदी डिलीट करून पुन्हा प्रयत्न करा.");
+          return;
+        }
         if (typeof scheduleCloudAutoSync === "function") scheduleCloudAutoSync();
         daPhotoData = "";
         daPhotoGps = { lat: null, lng: null };
@@ -15780,6 +15814,306 @@ function dailyRefreshAllCompanyExcel() {
       });
 
       window.renderDailyActivityFeed = renderDailyActivity;
+    })();
+  </script>
+
+  <script>
+    // ========== v48: WHATSAPP SHARE FOR SEEDLING DISPATCH, TRANSPORT & ALL DATA ==========
+    (function(){
+      function openWaText(text, phoneRaw) {
+        const cleanPhone = String(phoneRaw || "").replace(/\D/g, "");
+        const num = cleanPhone.length === 10 ? ("91" + cleanPhone) : cleanPhone;
+        const url = num ? `https://wa.me/${num}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+        window.open(url, "_blank", "noopener");
+      }
+
+      window.shareSdlWhatsApp = function(id) {
+        if (typeof sdlRows === "undefined") return;
+        const d = sdlRows.find(x => String(x.id) === String(id));
+        if (!d) return;
+        const lines = [
+          "*KAMAKSHA AGRO SERVICES*",
+          "*Seedling Dispatch / Transport Slip*",
+          `No: ${d.no || "-"} | Date: ${d.date || "-"}`,
+          d.nursery ? `Nursery: ${d.nursery}` : "",
+          (d.fromLoc || d.toLoc) ? `Route: ${d.fromLoc || "-"} → ${d.toLoc || "-"}` : "",
+          (d.vehicle || d.driver) ? `Vehicle: ${d.vehicle || "-"} | Driver: ${d.driver || "-"}` : "",
+          (d.freight || d.amount || d.chargeStatus) ? `Charges: ₹${d.freight || d.amount || 0} (${d.chargeStatus || "-"})` : ""
+        ];
+        if (Array.isArray(d.items) && d.items.length) {
+          lines.push("", "*Items:*");
+          d.items.forEach((it, idx) => {
+            lines.push(`${idx + 1}. ${it.grower || "-"} (${it.village || "-"}) — ${it.variety || it.crop || "-"} | M:${it.maleTrays || it.male || 0} F:${it.femaleTrays || it.female || 0}`);
+          });
+        }
+        if (d.remarks) lines.push("", `Remarks: ${d.remarks}`);
+        openWaText(lines.filter(Boolean).join("\n"), d.mobile || d.phone || "");
+      };
+
+      window.shareTvWhatsApp = function(id) {
+        if (typeof tvRows === "undefined") return;
+        const v = tvRows.find(x => String(x.id) === String(id));
+        if (!v) return;
+        const lines = [
+          "*KAMAKSHA AGRO SERVICES*",
+          "*Transport Voucher*",
+          `Voucher No: ${v.no || "-"} | Date: ${v.date || "-"}`,
+          v.grower ? `Grower: ${v.grower}${v.village ? " (" + v.village + ")" : ""}` : "",
+          (v.fromLoc || v.toLoc) ? `Route: ${v.fromLoc || "-"} → ${v.toLoc || "-"}` : "",
+          (v.vehicle || v.driver) ? `Vehicle: ${v.vehicle || "-"} | Driver: ${v.driver || "-"}` : "",
+          (v.amount || v.freight || v.total) ? `Amount: ₹${v.amount || v.freight || v.total}` : "",
+          v.remarks ? `Remarks: ${v.remarks}` : ""
+        ];
+        openWaText(lines.filter(Boolean).join("\n"), v.mobile || v.phone || "");
+      };
+
+      document.getElementById("adShareWaBtn")?.addEventListener("click", () => {
+        const body = document.getElementById("adBody");
+        const q = (document.getElementById("adSearchInput")?.value || "").trim();
+        const txt = (body?.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
+        if (!txt || /Type or select a Grower Name/i.test(txt)) {
+          if (typeof showAppToast === "function") showAppToast("प्रथम Grower किंवा Crop शोधा!");
+          return;
+        }
+        const trimmed = txt.length > 2600 ? (txt.slice(0, 2600) + "\n... (अधिक माहिती अ‍ॅपमध्ये पहा)") : txt;
+        const msg = `*KAMAKSHA AGRO SERVICES — All Data Summary*${q ? "\nSearch: " + q : ""}\n\n${trimmed}`;
+        openWaText(msg, "");
+      });
+    })();
+  </script>
+
+  <script>
+    // ========== v49: WHATSAPP SHARE FOR SEED DISPATCH (INVOICE) ==========
+    window.shareSeedDispWhatsApp = function(id) {
+      if (typeof seedDispRows === "undefined") return;
+      const r = seedDispRows.find(x => String(x.id) === String(id));
+      if (!r) return;
+      const lines = [
+        "*KAMAKSHA AGRO SERVICES*",
+        "*Seed Dispatch / Invoice*",
+        `Invoice No: ${r.invNo || r.no || "-"} | Date: ${r.date || "-"}`,
+        (r.party || r.grower || r.buyer) ? `Party/Grower: ${r.party || r.grower || r.buyer}` : "",
+        (r.village || r.city) ? `Place: ${r.village || r.city}` : "",
+        (r.variety || r.crop) ? `Variety: ${r.variety || r.crop}${r.lotNo ? " | Lot: " + r.lotNo : ""}` : "",
+        (r.qty || r.qtyKg) ? `Qty: ${r.qty || r.qtyKg} kg${r.rate ? " | Rate: ₹" + r.rate : ""}` : "",
+        (r.amount || r.total) ? `Total Amount: ₹${r.amount || r.total}` : "",
+        r.remarks ? `Remarks: ${r.remarks}` : ""
+      ];
+      const msg = lines.filter(Boolean).join("\n");
+      const cleanPhone = String(r.mobile || r.phone || "").replace(/\D/g, "");
+      const num = cleanPhone.length === 10 ? ("91" + cleanPhone) : cleanPhone;
+      const url = num ? `https://wa.me/${num}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, "_blank", "noopener");
+    };
+  </script>
+
+  <script>
+    // ========== v50: UNIVERSAL WHATSAPP SHARE FOR ALL MODULES ==========
+    (function(){
+      const waBtn = document.getElementById("focusShareWaBtn");
+      if (!waBtn) return;
+      waBtn.addEventListener("click", () => {
+        const title = (document.getElementById("focusActiveModuleTitle")?.textContent || "Kamaksha Agro Report").trim();
+        const activeSec = document.querySelector('main > section[id^="section"]:not(.hidden)');
+        if (!activeSec) {
+          if (typeof showAppToast === "function") showAppToast("प्रथम कोणतेही मॉड्यूल उघडा!");
+          return;
+        }
+        // Extract clean readable text from visible rows/content (skip buttons & forms clutter)
+        const lines = [];
+        activeSec.querySelectorAll("table").forEach(tbl => {
+          const headers = Array.from(tbl.querySelectorAll("thead th"))
+            .map(th => th.innerText.replace(/\s+/g, " ").trim())
+            .filter(h => h && !/^(action|actions|edit|delete)$/i.test(h));
+          const rows = Array.from(tbl.querySelectorAll("tbody tr")).slice(0, 20);
+          if (rows.length) {
+            rows.forEach((tr, idx) => {
+              const cells = Array.from(tr.querySelectorAll("td"))
+                .map(td => td.innerText.replace(/\s+/g, " ").trim())
+                .filter(c => c && !/^(WA|Print|Edit|Delete|WhatsApp|View|\+)+$/i.test(c));
+              if (cells.length) {
+                lines.push(`${idx + 1}. ` + cells.slice(0, 6).join(" | "));
+              }
+            });
+          }
+        });
+
+        let bodyText = "";
+        if (lines.length) {
+          bodyText = lines.join("\n");
+        } else {
+          bodyText = (activeSec.innerText || "")
+            .replace(/(WA|Print|Edit|Delete|WhatsApp|Cancel|Save Entry|🔄 Refresh)/g, "")
+            .replace(/\n{3,}/g, "\n\n")
+            .trim();
+        }
+        if (bodyText.length > 2500) {
+          bodyText = bodyText.slice(0, 2500) + "\n... (पूर्ण माहिती अ‍ॅपमध्ये पहा)";
+        }
+
+        const stamp = new Date().toLocaleString();
+        const msg = `*KAMAKSHA AGRO SERVICES*\n*${title}*\nDate: ${stamp}\n\n${bodyText || "(सध्या या मॉड्यूलमध्ये नोंदी नाहीत)"}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+      });
+    })();
+  </script>
+
+  <script>
+    // ========== v51: ATTENDANCE TOUR PLAN + MANDATORY START/END DUTY PHOTOS ==========
+    (function(){
+      const startBtn = document.getElementById("rtStartBtn");
+      const endBtn = document.getElementById("rtEndBtn");
+      const noteInp = document.getElementById("rtStopNote");
+      const endInp = document.getElementById("rtEndPhotoInput");
+      const endPrev = document.getElementById("rtEndPhotoPreview");
+      const endSt = document.getElementById("rtEndPhotoStatus");
+      window._rtEndPhotoData = "";
+      window._rtEndPhotoGps = { lat: null, lng: null };
+
+      function getUserInfo() {
+        if (typeof getCurrentUserRole === "function") return getCurrentUserRole();
+        return { name: document.getElementById("rtStaffName")?.value || "Staff", role: "staff" };
+      }
+
+      // Capture-phase guard on START DUTY: Tour Plan is mandatory!
+      if (startBtn) {
+        startBtn.addEventListener("click", (e) => {
+          const tour = (noteInp?.value || "").trim();
+          if (!tour) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            noteInp?.focus();
+            alert("⚠️ Start Duty करण्यापूर्वी आजचा टूर प्लॅन (कुठे-कुठे जाणार) लिहा!");
+            return false;
+          }
+          // Save Tour Plan snapshot into Daily Activity so Admin/Manager sees it immediately
+          setTimeout(() => {
+            const ciImg = document.getElementById("rtCheckInPhotoPreview");
+            const photo = (ciImg && ciImg.src && ciImg.src.startsWith("data:image")) ? ciImg.src : "";
+            const user = getUserInfo();
+            const d = new Date();
+            const pad = n => String(n).padStart(2, "0");
+            const today = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+            try {
+              const arr = JSON.parse(localStorage.getItem("kamaksha_other_work_v1") || "[]");
+              arr.unshift({
+                id: "SD-" + Date.now(),
+                staff: (document.getElementById("rtStaffName")?.value || user.name || "Staff").trim(),
+                title: `▶ Start Duty — टूर: ${tour}`,
+                remarks: "लाईव्ह लोकेशन ट्रॅकिंग सुरू केले.",
+                photo,
+                lat: window._latestLiveRouteGps?.lat || null,
+                lng: window._latestLiveRouteGps?.lng || null,
+                date: today,
+                dateTime: d.toLocaleString()
+              });
+              localStorage.setItem("kamaksha_other_work_v1", JSON.stringify(arr.slice(0, 120)));
+              if (typeof scheduleCloudAutoSync === "function") scheduleCloudAutoSync();
+            } catch(err) {}
+          }, 900);
+        }, true);
+      }
+
+      // End Duty photo upload with automatic Live GPS watermark (compressed 640px JPEG 0.58)
+      if (endInp) {
+        endInp.addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          if (endSt) endSt.textContent = "प्रोसेसिंग (GPS जोडत आहे)...";
+          const staff = (document.getElementById("rtStaffName")?.value || getUserInfo().name || "Staff").trim();
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const maxW = 640;
+              const scale = img.width > maxW ? (maxW / img.width) : 1;
+              const c = document.createElement("canvas");
+              c.width = Math.round(img.width * scale);
+              c.height = Math.round(img.height * scale);
+              const ctx = c.getContext("2d");
+              ctx.drawImage(img, 0, 0, c.width, c.height);
+
+              const finishWatermark = (lat, lng) => {
+                const barH = Math.max(48, Math.round(c.height * 0.11));
+                ctx.fillStyle = "rgba(127, 29, 29, 0.80)";
+                ctx.fillRect(0, c.height - barH, c.width, barH);
+                ctx.fillStyle = "#fde68a";
+                ctx.font = `bold ${Math.max(13, Math.round(c.width * 0.026))}px sans-serif`;
+                ctx.fillText(`⏹ END DUTY | ${staff} | ${new Date().toLocaleString()}`, 10, c.height - barH + Math.round(barH * 0.42));
+                ctx.fillStyle = "#ffffff";
+                ctx.font = `${Math.max(12, Math.round(c.width * 0.023))}px sans-serif`;
+                const gTxt = (lat && lng) ? `GPS: ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : "Kamaksha Agro Services";
+                ctx.fillText(gTxt, 10, c.height - barH + Math.round(barH * 0.80));
+                window._rtEndPhotoData = c.toDataURL("image/jpeg", 0.58);
+                if (endPrev) { endPrev.src = window._rtEndPhotoData; endPrev.classList.remove("hidden"); }
+                if (endSt) {
+                  endSt.textContent = (lat && lng) ? `✅ End Photo तयार (GPS: ${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)})` : "✅ End Photo तयार";
+                  endSt.className = "text-[11px] font-bold text-emerald-700 truncate";
+                }
+              };
+
+              if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                  (p) => {
+                    window._rtEndPhotoGps = { lat: p.coords.latitude, lng: p.coords.longitude };
+                    finishWatermark(p.coords.latitude, p.coords.longitude);
+                  },
+                  () => finishWatermark(window._latestLiveRouteGps?.lat || null, window._latestLiveRouteGps?.lng || null),
+                  { enableHighAccuracy: true, timeout: 4500 }
+                );
+              } else {
+                finishWatermark(window._latestLiveRouteGps?.lat || null, window._latestLiveRouteGps?.lng || null);
+              }
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // Capture-phase guard on END DUTY: End Duty Live Location Photo is mandatory!
+      if (endBtn) {
+        endBtn.addEventListener("click", (e) => {
+          if (!window._rtEndPhotoData) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            alert("⚠️ End Duty करण्यापूर्वी लाईव्ह लोकेशनचा End Duty Photo काढा!");
+            return false;
+          }
+          const savedEndPhoto = window._rtEndPhotoData;
+          const savedEndGps = Object.assign({}, window._rtEndPhotoGps);
+          const staff = (document.getElementById("rtStaffName")?.value || getUserInfo().name || "Staff").trim();
+          const note = (noteInp?.value || "").trim();
+          setTimeout(() => {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, "0");
+            const today = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+            try {
+              const arr = JSON.parse(localStorage.getItem("kamaksha_other_work_v1") || "[]");
+              arr.unshift({
+                id: "ED-" + Date.now(),
+                staff,
+                title: "⏹ End Duty — काम पूर्ण",
+                remarks: note ? `टूर/नोंद: ${note}` : "ड्युटी संपल्याची नोंद व लाईव्ह फोटो.",
+                photo: savedEndPhoto,
+                lat: savedEndGps.lat || window._latestLiveRouteGps?.lat || null,
+                lng: savedEndGps.lng || window._latestLiveRouteGps?.lng || null,
+                date: today,
+                dateTime: d.toLocaleString()
+              });
+              localStorage.setItem("kamaksha_other_work_v1", JSON.stringify(arr.slice(0, 120)));
+              if (typeof scheduleCloudAutoSync === "function") scheduleCloudAutoSync();
+            } catch(err) {}
+            window._rtEndPhotoData = "";
+            window._rtEndPhotoGps = { lat: null, lng: null };
+            if (endPrev) { endPrev.src = ""; endPrev.classList.add("hidden"); }
+            if (endSt) {
+              endSt.textContent = "End Duty करण्यापूर्वी फोटो आवश्यक";
+              endSt.className = "text-[11px] font-semibold text-rose-700 truncate";
+            }
+          }, 900);
+        }, true);
+      }
     })();
   </script>
 </body>
