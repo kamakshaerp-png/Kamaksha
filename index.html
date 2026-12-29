@@ -3821,6 +3821,10 @@
         <button type="button" id="closePlotMapBtn" class="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-xs">✕</button>
       </div>
 
+      <div class="px-3 py-2 bg-emerald-50 border-b border-emerald-200 flex items-center gap-2 shrink-0">
+        <input id="pmPlaceSearchInput" type="text" placeholder="🔍 गाव / शहर शोधा (उदा. Jalna, Kingaon Raja) किंवा Lat,Lng पेस्ट करा" class="flex-1 min-w-0 px-3 py-1.5 text-xs bg-white border border-emerald-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+        <button type="button" id="pmPlaceSearchBtn" class="bg-[#0f524a] hover:bg-teal-900 text-amber-300 text-xs font-extrabold px-3 py-1.5 rounded-lg shrink-0">शोधा</button>
+      </div>
       <div class="relative flex-1 min-h-[300px] sm:min-h-[380px] bg-slate-900">
         <div id="leafletPlotMap" class="w-full h-full min-h-[300px] sm:min-h-[380px]"></div>
       </div>
@@ -13041,16 +13045,27 @@ function dailyRefreshAllCompanyExcel() {
       pmWatchId = null;
     }
 
+    let pmRejectedWeakToastShown = false;
     function applyLiveGpsPos(pos, forceCenter) {
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
       const acc = pos.coords.accuracy || 0;
+      // Reject wildly inaccurate laptop/ISP IP-based locations (> 1000m, e.g. Pune ±328km!)
+      if (acc > 1000) {
+        if (forceCenter || !pmRejectedWeakToastShown) {
+          pmRejectedWeakToastShown = true;
+          const km = (acc / 1000).toFixed(acc >= 10000 ? 0 : 1);
+          showAppToast(`⚠️ चुकीचे/कमकुवत लोकेशन (±${km} km) नाकारले — लॅपटॉपवर GPS नसते. वर गाव शोधा किंवा मोबाईल वापरा!`);
+        }
+        return false;
+      }
       pmGps = { lat, lng, accuracy: acc };
       if (pmMap && (forceCenter || !pmHasAutoCenteredLive)) {
-        pmMap.setView([lat, lng], 20);
+        pmMap.setView([lat, lng], acc <= 50 ? 20 : 17);
         pmHasAutoCenteredLive = true;
       }
       redrawPmShapes();
+      return true;
     }
 
     function startPmLiveGps(forceCenterFirst) {
@@ -13164,7 +13179,7 @@ function dailyRefreshAllCompanyExcel() {
       document.getElementById("plotMapModal").classList.remove("hidden");
       setTimeout(() => {
         if (!pmMap) {
-          const defCenter = pmGps ? [pmGps.lat, pmGps.lng] : (pmPoints.length ? pmPoints[0] : [20.27115, 76.14063]);
+          const defCenter = pmGps ? [pmGps.lat, pmGps.lng] : (pmPoints.length ? pmPoints[0] : [20.0186, 76.0531]);
           pmMap = L.map("leafletPlotMap", { maxZoom: 22 }).setView(defCenter, pmGps || pmPoints.length ? 19 : 14);
           window.pmGoogleHybridLayer = L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
             maxZoom: 22, maxNativeZoom: 21, attribution: "Google Satellite"
@@ -13215,7 +13230,10 @@ function dailyRefreshAllCompanyExcel() {
       showAppToast("Live GPS लोकेशन शोधत आहे...");
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          applyLiveGpsPos(pos, true);
+          const accepted = applyLiveGpsPos(pos, true);
+          if (!accepted) {
+            return;
+          }
           if (addAsCorner) pmPoints.push([pos.coords.latitude, pos.coords.longitude]);
           redrawPmShapes();
           startPmLiveGps(false);
@@ -15120,6 +15138,89 @@ function dailyRefreshAllCompanyExcel() {
         applyViewMode(autoMode, false);
       }
       window.setKamakshaViewMode = (m) => applyViewMode(m === "desktop" ? "desktop" : "mobile", true);
+    })();
+  </script>
+
+  <script>
+    // ========== v44: PLOT MAP VILLAGE / COORDINATE SEARCH (FIX LAPTOP ISP LOCATION) ==========
+    (function(){
+      const inp = document.getElementById("pmPlaceSearchInput");
+      const btn = document.getElementById("pmPlaceSearchBtn");
+      if (!inp || !btn) return;
+
+      async function doPlaceSearch() {
+        const q = (inp.value || "").trim();
+        if (!q) {
+          if (typeof showAppToast === "function") showAppToast("गाव/शहराचे नाव किंवा Lat,Lng टाका!");
+          return;
+        }
+        // Check if user pasted Google Maps URL or direct coordinates like "20.0186, 76.0531"
+        const coordMatch = q.match(/(-?\d{1,2}\.\d{3,})\s*[,\s]\s*(-?\d{1,3}\.\d{3,})/);
+        if (coordMatch) {
+          const lat = parseFloat(coordMatch[1]);
+          const lng = parseFloat(coordMatch[2]);
+          if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && typeof pmMap !== "undefined" && pmMap) {
+            pmGps = { lat, lng, accuracy: 5 };
+            pmHasAutoCenteredLive = true;
+            pmMap.setView([lat, lng], 19);
+            if (typeof redrawPmShapes === "function") redrawPmShapes();
+            if (typeof showAppToast === "function") showAppToast(`✅ लोकेशन सापडले: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+            return;
+          }
+        }
+        btn.disabled = true;
+        btn.textContent = "...";
+        try {
+          const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=" + encodeURIComponent(q + ", Maharashtra");
+          const res = await fetch(url);
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            const lat = parseFloat(data[0].lat);
+            const lng = parseFloat(data[0].lon);
+            if (typeof pmMap !== "undefined" && pmMap) {
+              pmHasAutoCenteredLive = true;
+              pmMap.setView([lat, lng], 15);
+              if (typeof showAppToast === "function") showAppToast(`📍 ${(data[0].display_name || q).split(",").slice(0, 2).join(", ")} — आता झूम करून प्लॉटवर टॅप करा!`);
+            }
+          } else {
+            const res2 = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=" + encodeURIComponent(q));
+            const data2 = await res2.json();
+            if (Array.isArray(data2) && data2.length > 0 && typeof pmMap !== "undefined" && pmMap) {
+              pmHasAutoCenteredLive = true;
+              pmMap.setView([parseFloat(data2[0].lat), parseFloat(data2[0].lon)], 15);
+              if (typeof showAppToast === "function") showAppToast(`📍 ${(data2[0].display_name || q).split(",").slice(0, 2).join(", ")} — झूम करून प्लॉटवर टॅप करा!`);
+            } else if (typeof showAppToast === "function") {
+              showAppToast("⚠️ गाव सापडले नाही — स्पेलिंग तपासा किंवा Lat,Lng पेस्ट करा.");
+            }
+          }
+        } catch (err) {
+          if (typeof showAppToast === "function") showAppToast("⚠️ शोधताना अडचण — इंटरनेट तपासा.");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "शोधा";
+        }
+      }
+
+      btn.addEventListener("click", doPlaceSearch);
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          doPlaceSearch();
+        }
+      });
+
+      const modalEl = document.getElementById("plotMapModal");
+      if (modalEl) {
+        new MutationObserver(() => {
+          if (!modalEl.classList.contains("hidden")) {
+            if (typeof pmRejectedWeakToastShown !== "undefined") pmRejectedWeakToastShown = false;
+            const sub = (document.getElementById("plotMapSubtitle")?.textContent || "").split("·")[0].trim();
+            if (inp && !inp.value && sub && sub !== "Pin GPS & draw net-house boundary") {
+              inp.placeholder = `🔍 शोधा (उदा. ${sub}) किंवा Lat,Lng पेस्ट करा`;
+            }
+          }
+        }).observe(modalEl, { attributes: true, attributeFilter: ["class"] });
+      }
     })();
   </script>
 </body>
