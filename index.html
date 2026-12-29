@@ -13717,7 +13717,7 @@ function dailyRefreshAllCompanyExcel() {
 
   
     
-    // ========== PERMANENT GOOGLE APPS SCRIPT AUTO-SAVE + LIVE MULTI-DEVICE AUTO-SYNC ==========
+    // ========== v45: SAFE NON-DESTRUCTIVE MULTI-DEVICE MERGE SYNC (ZERO DATA LOSS) ==========
     (function(){
       const PERMANENT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbwwhxsPWYJeXjw0eLS3OmbtOJJxoZfq2G4QWP4I4k-Wn4MxPFw5vN-Y1p8wuaayBoECpw/exec";
       const LAST_SAVED_AT_KEY = "kamaksha_cloud_saved_at_v1";
@@ -13726,6 +13726,7 @@ function dailyRefreshAllCompanyExcel() {
       const textEl = document.getElementById("permCloudText");
       let autoSaveTimer = null;
       let isBusy = false;
+      let localDirty = false;
 
       // Permanently ensure URL & auto-sync are always configured on any device
       try {
@@ -13753,31 +13754,133 @@ function dailyRefreshAllCompanyExcel() {
         return openModals.length > 0;
       }
 
-      function countLocalRecords() {
-        let total = 0;
-        try {
-          if (typeof rows !== "undefined" && Array.isArray(rows)) total += rows.length;
-          if (typeof fieldVisits !== "undefined" && Array.isArray(fieldVisits)) total += fieldVisits.length;
-          if (typeof nurseryRows !== "undefined" && Array.isArray(nurseryRows)) total += nurseryRows.length;
-          if (typeof collectionRows !== "undefined" && Array.isArray(collectionRows)) total += collectionRows.length;
-          if (typeof payRows !== "undefined" && Array.isArray(payRows)) total += payRows.length;
-          if (typeof advRows !== "undefined" && Array.isArray(advRows)) total += advRows.length;
-        } catch (e) {}
-        return total;
+      function recordKey(item, idx) {
+        if (!item || typeof item !== "object") return "val:" + JSON.stringify(item);
+        if (item.id !== undefined && item.id !== null && String(item.id).trim() !== "") return "id:" + String(item.id);
+        if (item.ts && item.staff) return "rt:" + item.staff + ":" + item.ts;
+        if (item.timestamp && item.sender) return "ch:" + item.sender + ":" + item.timestamp;
+        if (item.date && item.staffName && item.type) return "at:" + item.staffName + ":" + item.date + ":" + item.type;
+        if (item.name && item.role) return "sa:" + String(item.name).toLowerCase() + ":" + item.role;
+        return "h:" + JSON.stringify(item).slice(0, 120) + ":" + idx;
       }
 
-      function countCloudRecords(store) {
+      function recordTimestamp(item) {
+        if (!item || typeof item !== "object") return "";
+        return String(item.updatedAt || item.submittedAt || item.savedAt || item.timestamp || item.ts || "");
+      }
+
+      function mergeArrayRecords(cloudArr, localArr, preferLocalOnTie) {
+        const map = new Map();
+        const order = [];
+        // 1. Seed with ALL cloud records first (never silently lose another staff member's record!)
+        (Array.isArray(cloudArr) ? cloudArr : []).forEach((item, idx) => {
+          const k = recordKey(item, idx);
+          if (!map.has(k)) order.push(k);
+          map.set(k, item);
+        });
+        // 2. Merge local records on top without deleting cloud-only records
+        (Array.isArray(localArr) ? localArr : []).forEach((item, idx) => {
+          const k = recordKey(item, idx);
+          if (!map.has(k)) {
+            order.push(k);
+            map.set(k, item);
+          } else {
+            const cItem = map.get(k);
+            const cTs = recordTimestamp(cItem);
+            const lTs = recordTimestamp(item);
+            if (lTs && cTs) {
+              if (lTs > cTs || (lTs === cTs && preferLocalOnTie)) map.set(k, item);
+            } else if (preferLocalOnTie) {
+              map.set(k, item);
+            }
+          }
+        });
+        return order.map(k => map.get(k));
+      }
+
+      function countStoreRecords(store) {
         let total = 0;
         if (!store || typeof store !== "object") return 0;
         Object.keys(store).forEach(k => {
-          if (/grower|visit|nursery|collection|pay|adv/i.test(k)) {
-            try {
-              const arr = JSON.parse(store[k]);
-              if (Array.isArray(arr)) total += arr.length;
-            } catch (e) {}
-          }
+          try {
+            const val = typeof store[k] === "string" ? JSON.parse(store[k]) : store[k];
+            if (Array.isArray(val)) total += val.length;
+          } catch (e) {}
         });
         return total;
+      }
+
+      function mergeStores(cloudStore, localStore, preferLocalOnTie) {
+        const merged = {};
+        const allKeys = new Set([
+          ...Object.keys(cloudStore || {}),
+          ...Object.keys(localStore || {})
+        ]);
+        let changedLocal = false;
+
+        allKeys.forEach(k => {
+          const cRaw = cloudStore ? cloudStore[k] : undefined;
+          const lRaw = localStore ? localStore[k] : undefined;
+          const cStr = cRaw === undefined || cRaw === null ? null : (typeof cRaw === "string" ? cRaw : JSON.stringify(cRaw));
+          const lStr = lRaw === undefined || lRaw === null ? null : (typeof lRaw === "string" ? lRaw : JSON.stringify(lRaw));
+
+          if (cStr !== null && lStr === null) {
+            merged[k] = cStr;
+            changedLocal = true;
+            return;
+          }
+          if (lStr !== null && cStr === null) {
+            merged[k] = lStr;
+            return;
+          }
+          if (cStr === lStr) {
+            merged[k] = lStr;
+            return;
+          }
+
+          // Try JSON array smart merge
+          try {
+            const cVal = JSON.parse(cStr);
+            const lVal = JSON.parse(lStr);
+            if (Array.isArray(cVal) && Array.isArray(lVal)) {
+              const outArr = mergeArrayRecords(cVal, lVal, preferLocalOnTie);
+              const outStr = JSON.stringify(outArr);
+              merged[k] = outStr;
+              if (outStr !== lStr) changedLocal = true;
+              return;
+            }
+          } catch (e) {}
+
+          // Non-array fallback: keep local if dirty/preferLocalOnTie, otherwise cloud
+          merged[k] = preferLocalOnTie ? lStr : cStr;
+          if (!preferLocalOnTie && cStr !== lStr) changedLocal = true;
+        });
+
+        return { merged, changedLocal };
+      }
+
+      async function fetchCloudSnapshot() {
+        const res = await fetch(PERMANENT_CLOUD_URL + (PERMANENT_CLOUD_URL.includes("?") ? "&" : "?") + "action=restore&ts=" + Date.now(), {
+          method: "GET"
+        });
+        const json = await res.json().catch(() => null);
+        const store = json && (json.store || (json.data && json.data.store));
+        return {
+          ok: res.ok && json !== null,
+          store: (store && typeof store === "object") ? store : null,
+          savedAt: (json && json.savedAt) ? String(json.savedAt) : ""
+        };
+      }
+
+      function applyStoreToLocalStorage(store) {
+        if (!store || typeof store !== "object") return;
+        Object.keys(store).forEach(k => {
+          try {
+            if (store[k] !== null && store[k] !== undefined) {
+              localStorage.setItem(k, typeof store[k] === "string" ? store[k] : JSON.stringify(store[k]));
+            }
+          } catch (e) {}
+        });
       }
 
       async function autoSaveToPermanentCloud() {
@@ -13786,22 +13889,56 @@ function dailyRefreshAllCompanyExcel() {
         isBusy = true;
         clearTimeout(autoSaveTimer);
         autoSaveTimer = null;
-        setPill("busy", "Saving...");
+        setPill("busy", "Merging...");
         try {
-          const payload = buildFullBackupPayload();
+          const localPayload = buildFullBackupPayload();
+          const localStore = localPayload.store || {};
+          const localTotal = countStoreRecords(localStore);
+
+          // CRITICAL v45 SAFETY: Always PULL & MERGE cloud BEFORE pushing,
+          // so a phone with stale/empty data NEVER wipes other staff or admin data!
+          const cloud = await fetchCloudSnapshot().catch(() => ({ ok: false, store: null, savedAt: "" }));
+          if (!cloud.ok && localTotal === 0) {
+            // Never overwrite cloud with empty local store when cloud fetch failed!
+            setPill("err", "Sync Retry");
+            return;
+          }
+
+          let finalStore = localStore;
+          if (cloud.ok && cloud.store) {
+            const m = mergeStores(cloud.store, localStore, true);
+            finalStore = m.merged;
+            if (m.changedLocal) {
+              applyStoreToLocalStorage(finalStore);
+            }
+          }
+
+          // Re-check: never push 0 records over a non-empty cloud store
+          const cloudTotal = cloud.store ? countStoreRecords(cloud.store) : 0;
+          const finalTotal = countStoreRecords(finalStore);
+          if (cloudTotal > 0 && finalTotal === 0) {
+            setPill("err", "Protected");
+            return;
+          }
+
           const savedAt = new Date().toISOString();
-          payload.app = "Kamaksha Agro Services ERP";
-          payload.permanentAuto = true;
-          payload.savedAt = savedAt;
+          localPayload.store = finalStore;
+          localPayload.app = "Kamaksha Agro Services ERP";
+          localPayload.permanentAuto = true;
+          localPayload.savedAt = savedAt;
+          localPayload.version = "v45";
+
+          setPill("busy", "Saving...");
           const res = await fetch(PERMANENT_CLOUD_URL, {
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(localPayload)
           });
           if (res.ok) {
+            localDirty = false;
             localStorage.setItem(CLOUD_LAST_KEY, new Date().toLocaleString());
             localStorage.setItem(LAST_SAVED_AT_KEY, savedAt);
-            setPill("ok", "Auto-Saved");
+            setPill("ok", "Synced ✓");
           } else {
             setPill("err", "Retry");
           }
@@ -13815,46 +13952,41 @@ function dailyRefreshAllCompanyExcel() {
       async function autoLoadFromPermanentCloud(forceReload) {
         if (!navigator.onLine) { setPill("err", "Offline"); return; }
         if (isBusy || autoSaveTimer) return;
+        isBusy = true;
         setPill("busy", "Syncing...");
         try {
-          const res = await fetch(PERMANENT_CLOUD_URL + (PERMANENT_CLOUD_URL.includes("?") ? "&" : "?") + "action=restore&ts=" + Date.now(), {
-            method: "GET"
-          });
-          const json = await res.json().catch(() => null);
-          const store = json && (json.store || (json.data && json.data.store));
-          const cloudSavedAt = (json && json.savedAt) ? String(json.savedAt) : "";
-          const localSavedAt = localStorage.getItem(LAST_SAVED_AT_KEY) || "";
-          if (store && typeof store === "object") {
-            const localCount = countLocalRecords();
-            const cloudCount = countCloudRecords(store);
-            const cloudIsNewer = Boolean(cloudSavedAt && (!localSavedAt || cloudSavedAt > localSavedAt));
-            if (cloudCount > 0 && (localCount === 0 || cloudIsNewer || forceReload)) {
-              // Apply latest cloud snapshot to all devices automatically
-              Object.keys(store).forEach(k => {
-                try {
-                  if (store[k] !== null && store[k] !== undefined) {
-                    localStorage.setItem(k, typeof store[k] === "string" ? store[k] : JSON.stringify(store[k]));
-                  }
-                } catch (e) {}
-              });
-              if (cloudSavedAt) localStorage.setItem(LAST_SAVED_AT_KEY, cloudSavedAt);
-              setPill("ok", "Updated!");
-              // Refresh UI cleanly only if no form/modal is currently open (prevents interrupting typing)
+          const cloud = await fetchCloudSnapshot();
+          if (cloud.ok && cloud.store) {
+            const localPayload = buildFullBackupPayload();
+            const localStore = localPayload.store || {};
+            const m = mergeStores(cloud.store, localStore, localDirty);
+            const cloudTotal = countStoreRecords(cloud.store);
+            const localTotal = countStoreRecords(localStore);
+            const mergedTotal = countStoreRecords(m.merged);
+
+            if (m.changedLocal || (forceReload && cloudTotal > 0)) {
+              applyStoreToLocalStorage(m.merged);
+              if (cloud.savedAt) localStorage.setItem(LAST_SAVED_AT_KEY, cloud.savedAt);
+              setPill("ok", mergedTotal > localTotal ? `+${mergedTotal - localTotal} Updated` : "Updated ✓");
               if (!isAnyModalOpen()) {
                 setTimeout(() => location.reload(), 300);
               }
               return;
             }
+            if (cloud.savedAt) localStorage.setItem(LAST_SAVED_AT_KEY, cloud.savedAt);
           }
           setPill("ok", "Live Sync");
         } catch (e) {
           setPill("err", "Offline");
+        } finally {
+          isBusy = false;
         }
       }
 
       window.scheduleGoogleAutoBackup = function() {
+        localDirty = true;
         clearTimeout(autoSaveTimer);
-        autoSaveTimer = setTimeout(autoSaveToPermanentCloud, 2500);
+        autoSaveTimer = setTimeout(autoSaveToPermanentCloud, 2000);
       };
 
       const origSched = typeof scheduleCloudAutoSync === "function" ? scheduleCloudAutoSync : null;
@@ -13867,7 +13999,7 @@ function dailyRefreshAllCompanyExcel() {
 
       // Auto-sync whenever phone comes back online
       window.addEventListener("online", () => {
-        if (autoSaveTimer) autoSaveToPermanentCloud();
+        if (localDirty || autoSaveTimer) autoSaveToPermanentCloud();
         else autoLoadFromPermanentCloud(false);
       });
 
@@ -13878,20 +14010,22 @@ function dailyRefreshAllCompanyExcel() {
         }
       });
 
-      // Periodic silent check every 2 minutes while app is open
+      // Fast periodic silent sync every 30 seconds while app is open (so Admin sees Staff data near-live!)
       setInterval(() => {
         if (document.visibilityState === "visible") {
-          autoLoadFromPermanentCloud(false);
+          if (localDirty) autoSaveToPermanentCloud();
+          else autoLoadFromPermanentCloud(false);
         }
-      }, 120000);
+      }, 30000);
 
-      // Tap pill anytime for immediate push+pull sync
+      // Tap pill anytime for immediate safe PULL -> MERGE -> PUSH sync
       pill?.addEventListener("click", async () => {
-        await autoSaveToPermanentCloud();
+        if (localDirty) await autoSaveToPermanentCloud();
+        else await autoLoadFromPermanentCloud(true);
       });
 
-      // Auto-load latest cloud data immediately on app startup
-      setTimeout(() => autoLoadFromPermanentCloud(false), 700);
+      // Auto-load & merge latest cloud data immediately on app startup
+      setTimeout(() => autoLoadFromPermanentCloud(false), 600);
     })();
   
     // ========== FIRST-TIME LOGIN GATE (OWNER / STAFF PIN — CLOUD-FIRST SAFE) ==========
