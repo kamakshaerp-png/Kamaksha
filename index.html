@@ -14917,14 +14917,19 @@ function dailyRefreshAllCompanyExcel() {
       const OTHER_WORK_KEY = "kamaksha_other_work_v1";
 
       function getCurrentUserRole() {
-        const u = (typeof loadActiveUser === "function") ? loadActiveUser() : { type: "owner", name: "Admin" };
-        if (!u || u.type === "owner") return { role: "admin", name: "Admin" };
+        const u = (typeof loadActiveUser === "function") ? loadActiveUser() : null;
+        if (!u) return { role: "staff", name: "User" };
+        if (String(u.type || "").toLowerCase() === "owner" || String(u.id || "").toLowerCase() === "owner") {
+          return { role: "admin", name: u.name || "Admin" };
+        }
         const cfg = (typeof loadAccessConfig === "function") ? loadAccessConfig() : { staff: [] };
         const rec = (cfg.staff || []).find(s => String(s.id) === String(u.id));
         const rStr = String((rec && rec.role) || u.role || "Staff").toLowerCase();
+        if (rStr.includes("admin") || rStr.includes("owner")) return { role: "admin", name: u.name || "Admin" };
         if (rStr.includes("manager")) return { role: "manager", name: u.name || "Manager" };
         return { role: "staff", name: u.name || "Staff" };
       }
+      window.getCurrentUserRole = getCurrentUserRole;
       function isAdminOrManager() {
         const info = getCurrentUserRole();
         return info.role === "admin" || info.role === "manager";
@@ -16375,16 +16380,21 @@ function dailyRefreshAllCompanyExcel() {
 
       function isAdminOrMgr() {
         try {
-          if (typeof getCurrentUserRole === "function") {
-            const u = getCurrentUserRole();
+          if (typeof window.getCurrentUserRole === "function") {
+            const u = window.getCurrentUserRole();
             return ["admin", "owner", "manager"].includes(String(u.role || "").toLowerCase());
           }
+          if (typeof loadActiveUser === "function") {
+            const u = loadActiveUser();
+            if (!u) return false;
+            if (String(u.type || "").toLowerCase() === "owner" || String(u.id || "").toLowerCase() === "owner") return true;
+            const cfg = (typeof loadAccessConfig === "function") ? loadAccessConfig() : { staff: [] };
+            const rec = (cfg.staff || []).find(s => String(s.id) === String(u.id));
+            const rStr = String((rec && rec.role) || u.role || "").toLowerCase();
+            return rStr.includes("admin") || rStr.includes("owner") || rStr.includes("manager");
+          }
         } catch(e) {}
-        try {
-          const g = JSON.parse(localStorage.getItem("kamaksha_gate_authed_v1") || "null");
-          if (g && g.role) return ["admin", "owner", "manager"].includes(String(g.role).toLowerCase());
-        } catch(e) {}
-        return true;
+        return false;
       }
 
       window.markKamakshaDeleted = function(rawId) {
@@ -16520,16 +16530,25 @@ function dailyRefreshAllCompanyExcel() {
 
       function getRoleInfo() {
         try {
-          if (typeof getCurrentUserRole === "function") {
-            const u = getCurrentUserRole();
+          if (typeof window.getCurrentUserRole === "function") {
+            const u = window.getCurrentUserRole();
             return { role: String(u.role || "staff").toLowerCase(), name: u.name || "User" };
           }
+          if (typeof loadActiveUser === "function") {
+            const u = loadActiveUser();
+            if (!u) return { role: "staff", name: "User" };
+            if (String(u.type || "").toLowerCase() === "owner" || String(u.id || "").toLowerCase() === "owner") {
+              return { role: "admin", name: u.name || "Admin" };
+            }
+            const cfg = (typeof loadAccessConfig === "function") ? loadAccessConfig() : { staff: [] };
+            const rec = (cfg.staff || []).find(s => String(s.id) === String(u.id));
+            const rStr = String((rec && rec.role) || u.role || "Staff").toLowerCase();
+            if (rStr.includes("admin") || rStr.includes("owner")) return { role: "admin", name: u.name || "Admin" };
+            if (rStr.includes("manager")) return { role: "manager", name: u.name || "Manager" };
+            return { role: "staff", name: u.name || "Staff" };
+          }
         } catch(e) {}
-        try {
-          const g = JSON.parse(localStorage.getItem("kamaksha_gate_authed_v1") || "null");
-          if (g && g.role) return { role: String(g.role).toLowerCase(), name: g.name || "User" };
-        } catch(e) {}
-        return { role: "admin", name: "Admin" };
+        return { role: "staff", name: "User" };
       }
 
       function isAdminOrMgr() {
@@ -16784,14 +16803,19 @@ function dailyRefreshAllCompanyExcel() {
 
       function isAdminOrMgr() {
         try {
-          if (typeof getCurrentUserRole === "function") {
-            const u = getCurrentUserRole();
+          if (typeof window.getCurrentUserRole === "function") {
+            const u = window.getCurrentUserRole();
             return ["admin", "owner", "manager"].includes(String(u.role || "").toLowerCase());
           }
-        } catch(e) {}
-        try {
-          const g = JSON.parse(localStorage.getItem("kamaksha_gate_authed_v1") || "null");
-          if (g && g.role) return ["admin", "owner", "manager"].includes(String(g.role).toLowerCase());
+          if (typeof loadActiveUser === "function") {
+            const u = loadActiveUser();
+            if (!u) return false;
+            if (String(u.type || "").toLowerCase() === "owner" || String(u.id || "").toLowerCase() === "owner") return true;
+            const cfg = (typeof loadAccessConfig === "function") ? loadAccessConfig() : { staff: [] };
+            const rec = (cfg.staff || []).find(s => String(s.id) === String(u.id));
+            const rStr = String((rec && rec.role) || u.role || "").toLowerCase();
+            return rStr.includes("admin") || rStr.includes("owner") || rStr.includes("manager");
+          }
         } catch(e) {}
         return false;
       }
@@ -16846,8 +16870,9 @@ function dailyRefreshAllCompanyExcel() {
         }
       });
 
-      setTimeout(refreshShortcutUi, 500);
-      setInterval(refreshShortcutUi, 4000);
+      refreshShortcutUi();
+      setTimeout(refreshShortcutUi, 200);
+      setInterval(refreshShortcutUi, 2500);
     })();
   </script>
 </body>
