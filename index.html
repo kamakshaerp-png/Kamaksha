@@ -512,10 +512,13 @@
       padding-left: 24px !important;
       padding-right: 24px !important;
     }
-    body.force-desktop-view #moduleTabsBar {
+    body.force-desktop-view:not(.in-module-focus) #moduleTabsBar {
       display: flex !important;
       flex-wrap: wrap !important;
       gap: 8px !important;
+    }
+    body.in-module-focus #moduleTabsBar {
+      display: none !important;
     }
     body.force-desktop-view .overflow-x-auto {
       max-width: 100% !important;
@@ -743,6 +746,7 @@
     <div id="focusBackBar" class="hidden flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-xl px-3 py-2 shadow-sm">
       <button type="button" id="focusBackHomeBtn" class="inline-flex items-center gap-1.5 bg-[#0f524a] hover:bg-teal-900 text-amber-300 text-xs font-extrabold px-3 py-1.5 rounded-lg shadow-sm shrink-0">← 🏠 Dashboard</button>
       <span id="focusActiveModuleTitle" class="text-xs font-extrabold text-slate-800 truncate flex-1 text-center"></span>
+      <button type="button" id="openCompletedArchiveBtn" class="hidden inline-flex items-center gap-1 bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-extrabold px-2.5 py-1.5 rounded-lg shadow-sm shrink-0" title="Completed / Season Archive पहा (फक्त Admin & Manager)">✅ Completed</button>
       <button type="button" id="focusShareWaBtn" class="inline-flex items-center gap-1 bg-[#128C7E] hover:bg-emerald-800 text-white text-xs font-extrabold px-3 py-1.5 rounded-lg shadow-sm shrink-0" title="हे मॉड्यूल WhatsApp वर शेअर करा">📲 WhatsApp</button>
     </div>
 
@@ -4889,12 +4893,14 @@
             <td class="px-3 py-2.5">${esc(r.n12)}</td>
             <td class="px-3 py-2.5">${esc(r.n13)}</td>
             <td class="px-3 py-2.5 text-right sticky right-0 bg-white border-l border-slate-100">
+              <button data-nwa-id="${esc(r.id)}" class="nwa-btn text-xs font-semibold text-[#128C7E] hover:text-emerald-900 px-2 py-1 rounded hover:bg-emerald-50">WA</button>
               <button data-nedit-id="${esc(r.id)}" class="nedit-btn text-xs font-semibold text-emerald-700 hover:text-emerald-900 px-2 py-1 rounded hover:bg-emerald-50">Edit</button>
               <button data-ndel-id="${esc(r.id)}" class="ndel-btn text-xs font-semibold text-rose-600 hover:text-rose-800 px-2 py-1 rounded hover:bg-rose-50">Delete</button>
             </td>
           </tr>
         `).join("");
 
+        tbody.querySelectorAll(".nwa-btn").forEach(btn => btn.addEventListener("click", () => window.shareNurseryWhatsApp && window.shareNurseryWhatsApp(btn.dataset.nwaId)));
         tbody.querySelectorAll(".nedit-btn").forEach(btn => {
           btn.addEventListener("click", () => openEditNurseryModal(btn.dataset.neditId));
         });
@@ -8002,6 +8008,7 @@
               <td class="px-3 py-2.5">${summary ? esc(summary) : "-"}</td>
               <td class="px-3 py-2.5 text-right bg-amber-50/40 font-bold text-slate-900">₹ ${fmtNum(tot)}</td>
               <td class="px-3 py-2.5 text-right sticky right-0 bg-white border-l border-slate-100">
+                <button data-expwa-id="${esc(v.id)}" class="expwa-btn text-xs font-semibold text-[#128C7E] hover:text-emerald-900 px-2 py-1 rounded hover:bg-emerald-50">WA</button>
                 <button data-expprint-id="${esc(v.id)}" class="expprint-btn text-xs font-semibold text-sky-700 hover:text-sky-900 px-2 py-1 rounded hover:bg-sky-50">Print</button>
                 <button data-expedit-id="${esc(v.id)}" class="expedit-btn text-xs font-semibold text-emerald-700 hover:text-emerald-900 px-2 py-1 rounded hover:bg-emerald-50">Edit</button>
                 <button data-expdel-id="${esc(v.id)}" class="expdel-btn text-xs font-semibold text-rose-600 hover:text-rose-800 px-2 py-1 rounded hover:bg-rose-50">Delete</button>
@@ -8009,6 +8016,7 @@
             </tr>
           `;
         }).join("");
+        tbody.querySelectorAll(".expwa-btn").forEach(btn => btn.addEventListener("click", () => window.shareExpWhatsApp && window.shareExpWhatsApp(btn.dataset.expwaId)));
         tbody.querySelectorAll(".expprint-btn").forEach(btn => btn.addEventListener("click", () => openPrintExp(btn.dataset.expprintId)));
         tbody.querySelectorAll(".expedit-btn").forEach(btn => btn.addEventListener("click", () => openEditExpModal(btn.dataset.expeditId)));
         tbody.querySelectorAll(".expdel-btn").forEach(btn => btn.addEventListener("click", () => openDeleteExpModal(btn.dataset.expdelId)));
@@ -9673,7 +9681,7 @@ function dailyRefreshAllCompanyExcel() {
         STORAGE_KEY, OFFICE_KEY, NURSERY_KEY, DISPATCH_KEY,
         ITEM_STOCK_KEY, ITEM_DISPATCH_KEY, COLLECTION_KEY,
         VAR_RATE_KEY, SEED_DISP_KEY, ADV_KEY, TV_KEY,
-        SDL_KEY, EXP_KEY, PAY_KEY, VISITS_KEY, ATTEND_KEY, ROUTE_LOG_KEY, CHAT_KEY, STAFF_ACCESS_KEY, "kamaksha_other_work_v1", "kamaksha_deleted_ids_v1"
+        SDL_KEY, EXP_KEY, PAY_KEY, VISITS_KEY, ATTEND_KEY, ROUTE_LOG_KEY, CHAT_KEY, STAFF_ACCESS_KEY, "kamaksha_other_work_v1", "kamaksha_deleted_ids_v1", "kamaksha_completed_records_v1"
       ];
       const store = {};
       companiesList.forEach(co => {
@@ -12283,11 +12291,15 @@ function dailyRefreshAllCompanyExcel() {
       const totRev = list.reduce((a, x) => a + x.rev, 0);
       const totPaid = list.reduce((a, x) => a + x.paid, 0);
       const totExp = (expRows || []).reduce((a, e) => a + (e.items || []).reduce((s, i) => s + (parseFloat(i.amount) || 0), 0), 0);
-      const netProfit = totRev - totPaid - totExp;
+      const totSdlCharge = (typeof sdlRows !== "undefined" ? sdlRows : []).reduce((a, d) => a + (parseFloat(d.charge) || 0), 0);
+      const totTvCharge = (typeof tvRows !== "undefined" ? tvRows : []).reduce((a, v) => a + (v.items || []).reduce((s, i) => s + (parseFloat(i.amount) || parseFloat(i.charge) || 0), 0), 0);
+      const totTransport = totSdlCharge + totTvCharge;
+      const netProfit = totRev - totPaid - totExp - totTransport;
 
       document.getElementById("pnlKpiGrid").innerHTML = `
         <div class="p-3 rounded-xl bg-sky-50 border border-sky-200"><div class="text-[10px] font-semibold text-sky-700">Total Sales Revenue</div><div class="text-lg font-extrabold text-sky-900">₹ ${fmtNum(totRev)}</div></div>
         <div class="p-3 rounded-xl bg-amber-50 border border-amber-200"><div class="text-[10px] font-semibold text-amber-700">Grower Payments</div><div class="text-lg font-extrabold text-amber-900">₹ ${fmtNum(totPaid)}</div></div>
+        <div class="p-3 rounded-xl bg-orange-50 border border-orange-200"><div class="text-[10px] font-semibold text-orange-800">Seedling Transport (भाडे)</div><div class="text-lg font-extrabold text-orange-950">₹ ${fmtNum(totTransport)}</div></div>
         <div class="p-3 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[10px] font-semibold text-rose-700">Other Expenses</div><div class="text-lg font-extrabold text-rose-900">₹ ${fmtNum(totExp)}</div></div>
         <div class="p-3 rounded-xl ${netProfit >= 0 ? "bg-emerald-100 border-emerald-300" : "bg-rose-100 border-rose-300"} border"><div class="text-[10px] font-semibold ${netProfit >= 0 ? "text-emerald-800" : "text-rose-800"}">Net Profit / Loss</div><div class="text-lg font-extrabold ${netProfit >= 0 ? "text-emerald-950" : "text-rose-950"}">₹ ${fmtNum(netProfit)}</div></div>`;
 
@@ -15541,7 +15553,7 @@ function dailyRefreshAllCompanyExcel() {
           const g = JSON.parse(localStorage.getItem("kamaksha_gate_authed_v1") || "null");
           if (g && g.role) return { role: String(g.role).toLowerCase(), name: g.name || "User" };
         } catch(e) {}
-        return { role: "admin", name: "Admin" };
+        return { role: "staff", name: "User" };
       }
       function extractDateStr(val) {
         if (!val) return "";
@@ -16420,6 +16432,292 @@ function dailyRefreshAllCompanyExcel() {
           }
         }, 450);
       });
+    })();
+  </script>
+
+  <script>
+    // ========== v54: WHATSAPP SHARE FOR EXPENSES VOUCHER & NURSERY SOWING ==========
+    window.shareExpWhatsApp = function(id) {
+      if (typeof expRows === "undefined") return;
+      const v = expRows.find(x => String(x.id) === String(id));
+      if (!v) return;
+      const lines = [
+        "*KAMAKSHA AGRO SERVICES*",
+        "*Expenses Voucher*",
+        `Voucher No: ${v.no || "-"} | Date: ${v.date || "-"}`,
+        (v.head || v.category || v.type) ? `Category: ${v.head || v.category || v.type}` : "",
+        (v.paidTo || v.name || v.party) ? `Paid To: ${v.paidTo || v.name || v.party}` : "",
+        (v.amount || v.total) ? `Amount: ₹${v.amount || v.total}` : "",
+        v.mode ? `Payment Mode: ${v.mode}` : "",
+        (v.remarks || v.note || v.details) ? `Details: ${v.remarks || v.note || v.details}` : ""
+      ];
+      const msg = lines.filter(Boolean).join("\n");
+      const cleanPhone = String(v.mobile || v.phone || "").replace(/\D/g, "");
+      const num = cleanPhone.length === 10 ? ("91" + cleanPhone) : cleanPhone;
+      window.open(num ? `https://wa.me/${num}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+    };
+
+    window.shareNurseryWhatsApp = function(id) {
+      if (typeof nurseryRows === "undefined") return;
+      const r = nurseryRows.find(x => String(x.id) === String(id));
+      if (!r) return;
+      const lines = [
+        "*KAMAKSHA AGRO SERVICES*",
+        "*Nursery Sowing Slip*",
+        `Batch/Date: ${r.batch || r.lotNo || r.id || "-"} | ${r.sowDate || r.date || "-"}`,
+        (r.crop || r.variety) ? `Crop/Variety: ${[r.crop, r.variety].filter(Boolean).join(" — ")}` : "",
+        (r.parent || r.type) ? `Parent Type: ${r.parent || r.type}` : "",
+        (r.trays || r.maleTrays || r.femaleTrays) ? `Trays: ${r.trays || (`M:${r.maleTrays || 0} F:${r.femaleTrays || 0}`)}` : "",
+        r.nursery ? `Nursery: ${r.nursery}` : "",
+        r.readyDate ? `Expected Ready: ${r.readyDate}` : "",
+        (r.remarks || r.note) ? `Remarks: ${r.remarks || r.note}` : ""
+      ];
+      const msg = lines.filter(Boolean).join("\n");
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+    };
+  </script>
+
+  <!-- v56: Global Season-Wise Completed Archive Modal (Admin & Manager ONLY) -->
+  <div id="completedArchiveModal" class="hidden fixed inset-0 z-[115] modal-backdrop flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-amber-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-[#0f524a] text-white flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-amber-300">✅ Completed / Season Archive</h3>
+          <p class="text-[11px] text-teal-100">खरीप / रब्बी हंगामातील पूर्ण झालेल्या नोंदी (फक्त Admin &amp; Manager — Read-Only)</p>
+        </div>
+        <button type="button" id="closeCompletedArchiveBtn" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">✕</button>
+      </div>
+      <div class="p-3 bg-amber-50/60 border-b border-amber-200 flex flex-wrap gap-2 text-xs shrink-0">
+        <input type="text" id="caSearchInput" placeholder="🔍 शेतकरी, गाव, मॉड्यूल किंवा व्हरायटी शोधा..." class="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border border-amber-300 bg-white font-semibold" />
+        <select id="caSeasonFilter" class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-bold">
+          <option value="">सर्व सीजन (All Seasons)</option>
+          <option value="Kharif 2026">Kharif 2026 (खरीप)</option>
+          <option value="Rabi 2026-27">Rabi 2026-27 (रब्बी)</option>
+          <option value="Summer 2027">Summer 2027 (उन्हाळी)</option>
+          <option value="Kharif 2025">Kharif 2025</option>
+          <option value="Rabi 2025-26">Rabi 2025-26</option>
+        </select>
+        <span id="caCountBadge" class="px-2.5 py-1.5 rounded-lg bg-[#0f524a] text-amber-300 font-extrabold">0</span>
+      </div>
+      <div id="caListBody" class="p-3 overflow-y-auto flex-1 space-y-2 text-xs bg-slate-50"></div>
+    </div>
+  </div>
+
+  <script>
+    // ========== v56: GLOBAL SEASON-WISE COMPLETED LOCK & ROLE ARCHIVE ==========
+    (function(){
+      const COMP_KEY = "kamaksha_completed_records_v1";
+      const archiveBtn = document.getElementById("openCompletedArchiveBtn");
+      const modal = document.getElementById("completedArchiveModal");
+      const closeBtn = document.getElementById("closeCompletedArchiveBtn");
+      const caSearch = document.getElementById("caSearchInput");
+      const caSeason = document.getElementById("caSeasonFilter");
+      const caList = document.getElementById("caListBody");
+      const caBadge = document.getElementById("caCountBadge");
+
+      function getRoleInfo() {
+        try {
+          if (typeof getCurrentUserRole === "function") {
+            const u = getCurrentUserRole();
+            return { role: String(u.role || "staff").toLowerCase(), name: u.name || "User" };
+          }
+        } catch(e) {}
+        try {
+          const g = JSON.parse(localStorage.getItem("kamaksha_gate_authed_v1") || "null");
+          if (g && g.role) return { role: String(g.role).toLowerCase(), name: g.name || "User" };
+        } catch(e) {}
+        return { role: "admin", name: "Admin" };
+      }
+
+      function isAdminOrMgr() {
+        const r = getRoleInfo().role;
+        return r === "admin" || r === "owner" || r === "manager";
+      }
+
+      function loadCompleted() {
+        try {
+          const v = JSON.parse(localStorage.getItem(COMP_KEY) || "{}");
+          return (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
+        } catch(e) { return {}; }
+      }
+
+      function saveCompleted(obj) {
+        try { localStorage.setItem(COMP_KEY, JSON.stringify(obj)); } catch(e) {}
+        if (typeof scheduleCloudAutoSync === "function") scheduleCloudAutoSync();
+      }
+
+      function defaultSeasonName() {
+        const m = new Date().getMonth() + 1;
+        const y = new Date().getFullYear();
+        if (m >= 6 && m <= 10) return `Kharif ${y}`;
+        if (m >= 11) return `Rabi ${y}-${String(y + 1).slice(-2)}`;
+        if (m <= 2) return `Rabi ${y - 1}-${String(y).slice(-2)}`;
+        return `Summer ${y}`;
+      }
+
+      function getRowIdFromTr(tr) {
+        const btns = tr.querySelectorAll("button");
+        for (const b of btns) {
+          for (const a of b.attributes) {
+            if (a.name.startsWith("data-") && a.name.endsWith("-id") && a.value) {
+              return a.value;
+            }
+          }
+        }
+        return "";
+      }
+
+      function isSectionActivelySearching(sec) {
+        if (!sec) return false;
+        const inputs = sec.querySelectorAll('input[type="text"], input[type="search"]');
+        for (const inp of inputs) {
+          if (/search|शोधा/i.test(inp.id + " " + (inp.placeholder || ""))) {
+            if ((inp.value || "").trim().length > 0) return true;
+          }
+        }
+        return false;
+      }
+
+      function decorateAndFilterAllTables() {
+        const priv = isAdminOrMgr();
+        if (archiveBtn) archiveBtn.classList.toggle("hidden", !priv);
+        const compMap = loadCompleted();
+
+        document.querySelectorAll('main > section[id^="section"]').forEach(sec => {
+          const searching = isSectionActivelySearching(sec);
+          const modName = (sec.querySelector("h2")?.textContent || sec.id.replace("section", "")).replace(/\s+/g, " ").trim().slice(0, 40);
+
+          sec.querySelectorAll("tbody tr").forEach(tr => {
+            const rid = getRowIdFromTr(tr);
+            if (!rid) return;
+            const info = compMap[rid];
+            const actionTd = tr.querySelector("td:last-child");
+
+            if (info) {
+              // Completed record rules:
+              // 1. Staff NEVER sees completed records (not even when searching!)
+              // 2. Admin & Manager see completed records ONLY while searching (or inside Completed Archive modal)
+              if (!priv || !searching) {
+                tr.classList.add("hidden");
+                return;
+              }
+              tr.classList.remove("hidden");
+              tr.style.backgroundColor = "#fffbeb";
+              // Lock Edit / Delete buttons (read-only!)
+              tr.querySelectorAll("button").forEach(b => {
+                if (b.classList.contains("comp-mark-btn")) return;
+                if (/edit|del|delete/i.test(b.className + " " + b.textContent)) {
+                  b.classList.add("hidden");
+                }
+              });
+              if (actionTd && !actionTd.querySelector(".comp-badge-lock")) {
+                const span = document.createElement("span");
+                span.className = "comp-badge-lock inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 border border-amber-400 mr-1";
+                span.textContent = `🔒 ${info.season || "Completed"}`;
+                actionTd.prepend(span);
+              }
+            } else {
+              // Active record: show normal row + add compact "✅" Complete trigger for Admin/Manager
+              if (!priv) {
+                const oldBtn = actionTd && actionTd.querySelector(".comp-mark-btn");
+                if (oldBtn) oldBtn.remove();
+              } else if (priv && actionTd && !actionTd.querySelector(".comp-mark-btn")) {
+                const cbtn = document.createElement("button");
+                cbtn.type = "button";
+                cbtn.className = "comp-mark-btn text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded ml-1";
+                cbtn.title = "या नोंदीला Completed / हंगाम बंद करा (स्टाफपासून लपवले जाईल)";
+                cbtn.textContent = "✅";
+                cbtn.addEventListener("click", (e) => {
+                  e.stopPropagation();
+                  if (!isAdminOrMgr()) { alert("🔒 फक्त Owner/Admin आणि Manager Completed करू शकतात."); return; }
+                  const defS = defaultSeasonName();
+                  const season = prompt(`सीजन (Season) निवडा किंवा लिहा:\n(उदा. Kharif 2026, Rabi 2026-27, Summer 2027)`, defS);
+                  if (!season) return;
+                  const rowText = (tr.innerText || "").replace(/(WA|Print|Edit|Delete|Visit|Clear|History|✅)/g, "").replace(/\s+/g, " ").trim().slice(0, 140);
+                  const map = loadCompleted();
+                  map[rid] = {
+                    id: rid,
+                    module: modName,
+                    season: season.trim(),
+                    label: rowText,
+                    completedAt: new Date().toLocaleString(),
+                    completedBy: getRoleInfo().name
+                  };
+                  saveCompleted(map);
+                  if (typeof showAppToast === "function") showAppToast(`✅ Completed (${season.trim()}) — फक्त Admin/Manager ला सर्च केल्यावर दिसेल!`);
+                  decorateAndFilterAllTables();
+                });
+                actionTd.appendChild(cbtn);
+              }
+            }
+          });
+        });
+      }
+
+      function renderCompletedArchive() {
+        if (!caList) return;
+        const map = loadCompleted();
+        const q = (caSearch?.value || "").trim().toLowerCase();
+        const sf = (caSeason?.value || "").trim().toLowerCase();
+        const items = Object.values(map).filter(x => {
+          if (sf && String(x.season || "").toLowerCase() !== sf) return false;
+          if (q && !(`${x.module} ${x.season} ${x.label} ${x.id} ${x.completedBy}`.toLowerCase().includes(q))) return false;
+          return true;
+        });
+        if (caBadge) caBadge.textContent = String(items.length);
+        if (!items.length) {
+          caList.innerHTML = '<div class="p-6 text-center text-slate-500 bg-white rounded-xl border border-slate-200">या सीजन / सर्चसाठी कोणतीही Completed नोंद नाही.</div>';
+          return;
+        }
+        const isAdminOnly = ["admin", "owner"].includes(getRoleInfo().role);
+        caList.innerHTML = items.map(it => `
+          <div class="p-3 rounded-xl bg-white border border-amber-200 shadow-sm flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-950 font-extrabold text-[10px]">🔒 ${String(it.season || "Completed").replace(/</g,"&lt;")}</span>
+                <span class="px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-900 font-bold text-[10px]">${String(it.module || "Module").replace(/</g,"&lt;")}</span>
+              </div>
+              <div class="font-bold text-slate-900 break-words">${String(it.label || it.id).replace(/</g,"&lt;")}</div>
+              <div class="text-[10px] text-slate-500">Completed by ${String(it.completedBy || "Admin").replace(/</g,"&lt;")} · ${String(it.completedAt || "").replace(/</g,"&lt;")}</div>
+            </div>
+            ${isAdminOnly ? `<button type="button" data-reopen-id="${String(it.id).replace(/"/g,"")}" class="ca-reopen-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-[11px] font-bold shrink-0">🔓 Reopen</button>` : ""}
+          </div>
+        `).join("");
+        caList.querySelectorAll(".ca-reopen-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.reopenId;
+            const m = loadCompleted();
+            if (confirm("ही नोंद पुन्हा Active (Regular) यादीत आणायची का?")) {
+              delete m[id];
+              saveCompleted(m);
+              renderCompletedArchive();
+              decorateAndFilterAllTables();
+            }
+          });
+        });
+      }
+
+      archiveBtn?.addEventListener("click", () => {
+        if (!isAdminOrMgr()) return;
+        modal?.classList.remove("hidden");
+        renderCompletedArchive();
+      });
+      closeBtn?.addEventListener("click", () => modal?.classList.add("hidden"));
+      modal?.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
+      caSearch?.addEventListener("input", renderCompletedArchive);
+      caSeason?.addEventListener("change", renderCompletedArchive);
+
+      // Re-run whenever tables change or search inputs are typed into
+      let tmr = null;
+      const scheduleDecorate = () => { clearTimeout(tmr); tmr = setTimeout(decorateAndFilterAllTables, 120); };
+      document.addEventListener("input", (e) => {
+        if (e.target && (e.target.type === "text" || e.target.type === "search")) scheduleDecorate();
+      });
+      document.addEventListener("click", (e) => {
+        if (e.target.closest('button[id^="tab"]') || e.target.closest('#focusBackHomeBtn')) scheduleDecorate();
+      });
+      new MutationObserver(scheduleDecorate).observe(document.querySelector("main") || document.body, { childList: true, subtree: true });
+      setTimeout(decorateAndFilterAllTables, 400);
     })();
   </script>
 </body>
