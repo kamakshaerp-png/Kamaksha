@@ -2858,6 +2858,12 @@
       <div class="no-print px-5 py-3 border-b border-slate-100 flex items-center justify-between shrink-0">
         <h3 class="text-base font-bold text-slate-900">Invoice Print Preview</h3>
         <div class="flex items-center gap-2">
+          <button type="button" id="shareReceiptPngBtn" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg" title="WhatsApp वर PNG पावती पाठवा">
+            <span>Share PNG (WA)</span>
+          </button>
+          <button type="button" id="downloadReceiptPngBtn" class="inline-flex items-center gap-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg" title="पावती PNG डाउनलोड करा">
+            <span>Save PNG</span>
+          </button>
           <button id="downloadPrintBtn" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
             <span>Save Copy</span>
@@ -6108,9 +6114,11 @@
 
     let scPrintAfterSave = false;
 
+    window.__activePrintCollectionId = null;
     function openPrintCollection(id) {
       const c = collectionRows.find(x => x.id === id);
       if (!c) return;
+      window.__activePrintCollectionId = id;
       const amt = Math.round((parseFloat(c.rate) || 0) * (parseFloat(c.qty) || 0));
       const logoSrc = document.querySelector("header img") ? document.querySelector("header img").src : "";
       const mob = getFarmerMobileForCollection(c);
@@ -6145,8 +6153,8 @@
                 <th class="border border-slate-400 px-2 py-2 text-left">Crop</th>
                 <th class="border border-slate-400 px-2 py-2 text-left">Variety</th>
                 <th class="border border-slate-400 px-2 py-2 text-right">Bags</th>
-                <th class="border border-slate-400 px-2 py-2 text-right">Weight</th>
-                <th class="border border-slate-400 px-2 py-2 text-right">Qty</th>
+                <th class="border border-slate-400 px-2 py-2 text-right">Approx. Weight /<br>Unprocessed Qty</th>
+                <th class="border border-slate-400 px-2 py-2 text-right">Total Qty</th>
                 <th class="border border-slate-400 px-2 py-2 text-right">Moisture %</th>
                 <th class="border border-slate-400 px-2 py-2 text-right">Rate (₹)</th>
                 <th class="border border-slate-400 px-2 py-2 text-right">Amount (₹)</th>
@@ -6168,7 +6176,7 @@
 
           <div class="border border-amber-300 bg-amber-50 rounded-lg p-3 mb-6 text-[11px] space-y-1">
             <p><strong>Quality Remark:</strong> ${esc(c.quality || "Subject to Lab QC Testing")}</p>
-            <p><strong>अटी व शर्ती (Terms):</strong> Germination व GOT तपासणी पास झाल्यानंतर पेमेंट 90–95 दिवसांत जमा केले जाईल.</p>
+            <p><strong>Payment Terms:</strong> Payment will be credited to the bank account only after passing Germination and GOT tests.</p>
           </div>
 
           <div class="grid grid-cols-2 gap-8 pt-8 text-center text-[11px]">
@@ -6197,21 +6205,20 @@
       const amt = Math.round((parseFloat(c.rate) || 0) * (parseFloat(c.qty) || 0));
       const lines = [
         `*${activeCompany || "Kamaksha Agro Services"}*`,
-        `✅ *सीड कलेक्शन पावती (Seed Collection Receipt)*`,
-        `━━━━━━━━━━━━━━`,
-        `दिनांक: ${c.recvDate || "-"}`,
-        `शेतकरी: ${c.grower || "-"}`,
-        c.village ? `गाव: ${c.village}` : "",
-        `पीक: ${c.crop || "-"} | व्हरायटी: ${c.variety || "-"}`,
-        c.lotNo ? `लॉट क्र.: ${c.lotNo}` : "",
-        c.batch ? `बॅच: ${c.batch}` : "",
-        `बॅग: ${c.bags || "-"} | वजन: ${c.weight || "-"} | क्वांटिटी: ${c.qty || "-"}`,
-        c.moisture ? `ओलावा (Moisture): ${c.moisture}%` : "",
-        c.quality ? `क्वालिटी: ${c.quality}` : "",
-        `दर: ₹${c.rate || "0"} | अंदाजित रक्कम: ₹${amt.toLocaleString("en-IN")}`,
-        `━━━━━━━━━━━━━━`,
-        `टीप: Germination व GOT टेस्ट पास झाल्यानंतर पेमेंट 90-95 दिवसांत जमा केले जाईल.`,
-        `धन्यवाद! 🙏`
+        `*SEED COLLECTION RECEIPT*`,
+        `------------------------------`,
+        `Date: ${c.recvDate || "-"}`,
+        `Grower: ${c.grower || "-"}`,
+        c.village ? `Village: ${c.village}` : "",
+        `Crop: ${c.crop || "-"} | Variety: ${c.variety || "-"}`,
+        c.lotNo ? `Lot No.: ${c.lotNo}` : "",
+        c.batch ? `Batch: ${c.batch}` : "",
+        `Bags: ${c.bags || "-"} | Approx. Weight / Unprocessed Qty: ${c.weight || "-"} | Total Qty: ${c.qty || "-"}`,
+        c.moisture ? `Moisture: ${c.moisture}%` : "",
+        c.quality ? `Quality: ${c.quality}` : "",
+        `Rate: Rs. ${c.rate || "0"} | Approx. Amount: Rs. ${amt.toLocaleString("en-IN")}`,
+        `------------------------------`,
+        `Payment Terms: Payment will be credited to the bank account only after passing Germination and GOT tests.`
       ].filter(Boolean).join("\n");
       const url = mob
         ? `https://wa.me/${mob}?text=${encodeURIComponent(lines)}`
@@ -16873,6 +16880,275 @@ function dailyRefreshAllCompanyExcel() {
       refreshShortcutUi();
       setTimeout(refreshShortcutUi, 200);
       setInterval(refreshShortcutUi, 2500);
+    })();
+  </script>
+
+  <script>
+    // ========== v60: XEROX-STYLE SEED COLLECTION RECEIPT PNG GENERATOR (OFFLINE + LOGO) ==========
+    (function(){
+      function loadImgSafe(src) {
+        return new Promise((resolve) => {
+          if (!src) return resolve(null);
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      }
+
+      function wrapCanvasText(ctx, text, x, y, maxW, lineH) {
+        const words = String(text || "").split(/\s+/);
+        let line = "";
+        let curY = y;
+        for (let i = 0; i < words.length; i++) {
+          const test = line ? (line + " " + words[i]) : words[i];
+          if (ctx.measureText(test).width > maxW && line) {
+            ctx.fillText(line, x, curY);
+            line = words[i];
+            curY += lineH;
+          } else {
+            line = test;
+          }
+        }
+        if (line) {
+          ctx.fillText(line, x, curY);
+          curY += lineH;
+        }
+        return curY;
+      }
+
+      async function buildSeedReceiptPngBlob(c) {
+        const W = 1240;
+        const H = 1040;
+        const cv = document.createElement("canvas");
+        cv.width = W;
+        cv.height = H;
+        const ctx = cv.getContext("2d");
+
+        // Crisp white Xerox paper background + double border
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 6;
+        ctx.strokeRect(24, 24, W - 48, H - 48);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(34, 34, W - 68, H - 68);
+
+        // Header logo + company block
+        const logoEl = document.querySelector("header img");
+        const logoImg = await loadImgSafe(logoEl ? logoEl.src : "");
+        let tx = 60;
+        if (logoImg) {
+          ctx.drawImage(logoImg, 56, 56, 110, 110);
+          tx = 186;
+        }
+
+        const compName = (typeof activeCompany !== "undefined" && activeCompany ? activeCompany : "Kamaksha Agro Services").toUpperCase();
+        ctx.fillStyle = "#064e3b";
+        ctx.font = "bold 36px Arial, sans-serif";
+        ctx.fillText(compName, tx, 98);
+
+        ctx.fillStyle = "#334155";
+        ctx.font = "19px Arial, sans-serif";
+        ctx.fillText("Kingaon Raja, Tal. Sinkhed Raja, Dist. Buldhana, Maharashtra - 443203", tx, 130);
+        ctx.fillText("Ph: 9921293381, 8788690105  |  Email: kamakshaseeds@gmail.com", tx, 158);
+
+        // Receipt Badge (Top Right)
+        ctx.fillStyle = "#0f524a";
+        ctx.fillRect(W - 360, 62, 300, 48);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 20px Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SEED COLLECTION RECEIPT", W - 210, 93);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 20px Arial, sans-serif";
+        ctx.fillText("Date: " + String(c.recvDate || "-"), W - 62, 144);
+        ctx.textAlign = "left";
+
+        // Divider line
+        ctx.strokeStyle = "#065f46";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(56, 186);
+        ctx.lineTo(W - 56, 186);
+        ctx.stroke();
+
+        // Grower Details Box
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(56, 212, W - 112, 128);
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(56, 212, W - 112, 128);
+
+        const mob = (typeof getFarmerMobileForCollection === "function") ? getFarmerMobileForCollection(c) : "";
+        const dispMob = mob ? (mob.startsWith("91") && mob.length === 12 ? mob.slice(2) : mob) : "-";
+
+        ctx.fillStyle = "#475569";
+        ctx.font = "bold 19px Arial, sans-serif";
+        ctx.fillText("Grower Name:", 80, 258);
+        ctx.fillText("Village:", 80, 308);
+        ctx.fillText("Mobile No.:", 660, 258);
+        ctx.fillText("Lot No. / Batch:", 660, 308);
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 24px Arial, sans-serif";
+        ctx.fillText(String(c.grower || "-"), 230, 258);
+        ctx.font = "bold 22px Arial, sans-serif";
+        ctx.fillText(String(c.village || "-"), 170, 308);
+        ctx.fillText(String(dispMob || "-"), 790, 258);
+        ctx.fillText(String(c.lotNo || "-") + (c.batch ? " / " + String(c.batch) : ""), 830, 308);
+
+        // Table
+        const tblX = 56, tblY = 374, tblW = W - 112;
+        const cols = [
+          { label: "Crop", w: 140, align: "left", val: String(c.crop || "-") },
+          { label: "Variety", w: 140, align: "left", val: String(c.variety || "-") },
+          { label: "Bags", w: 90, align: "right", val: String(c.bags || "-") },
+          { label: "Approx. Weight /\nUnprocessed Qty", w: 230, align: "right", val: String(c.weight || "-") },
+          { label: "Total Qty", w: 120, align: "right", val: String(c.qty || "-") },
+          { label: "Moisture %", w: 120, align: "right", val: String(c.moisture || "-") },
+          { label: "Rate (Rs.)", w: 130, align: "right", val: "Rs. " + String(c.rate || "0") },
+          { label: "Approx. Amount", w: 158, align: "right", val: "Rs. " + Math.round((parseFloat(c.rate) || 0) * (parseFloat(c.qty) || 0)).toLocaleString("en-IN") }
+        ];
+
+        // Header row
+        const hdrH = 74;
+        ctx.fillStyle = "#ecfdf5";
+        ctx.fillRect(tblX, tblY, tblW, hdrH);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 2;
+        let cx = tblX;
+        cols.forEach(col => {
+          ctx.strokeRect(cx, tblY, col.w, hdrH);
+          ctx.fillStyle = "#064e3b";
+          ctx.font = "bold 17px Arial, sans-serif";
+          const parts = col.label.split("\n");
+          ctx.textAlign = col.align === "right" ? "right" : "left";
+          const txp = col.align === "right" ? (cx + col.w - 10) : (cx + 10);
+          if (parts.length === 2) {
+            ctx.fillText(parts[0], txp, tblY + 32);
+            ctx.fillText(parts[1], txp, tblY + 56);
+          } else {
+            ctx.fillText(parts[0], txp, tblY + 44);
+          }
+          cx += col.w;
+        });
+
+        // Data row
+        const rowY = tblY + hdrH;
+        const rowH = 82;
+        cx = tblX;
+        cols.forEach((col, i) => {
+          ctx.strokeRect(cx, rowY, col.w, rowH);
+          ctx.fillStyle = (i === cols.length - 1) ? "#065f46" : "#0f172a";
+          ctx.font = (i === cols.length - 1 || i === 1) ? "bold 21px Arial, sans-serif" : "bold 19px Arial, sans-serif";
+          ctx.textAlign = col.align === "right" ? "right" : "left";
+          const txp = col.align === "right" ? (cx + col.w - 10) : (cx + 10);
+          ctx.fillText(col.val, txp, rowY + 48);
+          cx += col.w;
+        });
+        ctx.textAlign = "left";
+
+        // Quality & Payment Terms Box
+        const boxY = rowY + rowH + 34;
+        ctx.fillStyle = "#fffbeb";
+        ctx.fillRect(56, boxY, W - 112, 134);
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(56, boxY, W - 112, 134);
+
+        ctx.fillStyle = "#78350f";
+        ctx.font = "bold 20px Arial, sans-serif";
+        ctx.fillText("Quality Remark: ", 80, boxY + 40);
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "20px Arial, sans-serif";
+        ctx.fillText(String(c.quality || "Subject to Lab QC Testing"), 246, boxY + 40);
+
+        ctx.fillStyle = "#78350f";
+        ctx.font = "bold 20px Arial, sans-serif";
+        ctx.fillText("Payment Terms:", 80, boxY + 84);
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "19px Arial, sans-serif";
+        wrapCanvasText(ctx, "Payment will be credited to the bank account only after passing Germination and GOT tests.", 246, boxY + 84, W - 330, 26);
+
+        // Signatures Area
+        const sigY = 890;
+        const sigImg = await loadImgSafe(c.growerSign || "");
+        if (sigImg) {
+          ctx.drawImage(sigImg, 140, sigY - 92, 240, 82);
+        }
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(96, sigY);
+        ctx.lineTo(440, sigY);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(W - 440, sigY);
+        ctx.lineTo(W - 96, sigY);
+        ctx.stroke();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 20px Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Grower Signature", 268, sigY + 34);
+        ctx.fillText("Authorized Signatory (" + compName + ")", W - 268, sigY + 34);
+
+        ctx.fillStyle = "#64748b";
+        ctx.font = "15px Arial, sans-serif";
+        ctx.fillText("Computer-generated seed collection receipt | " + compName, W / 2, H - 52);
+
+        return await new Promise(res => cv.toBlob(res, "image/png"));
+      }
+
+      async function exportActiveReceiptPng(shareMode) {
+        const id = window.__activePrintCollectionId;
+        const c = (typeof collectionRows !== "undefined") ? collectionRows.find(x => x.id === id) : null;
+        if (!c) {
+          if (typeof showAppToast === "function") showAppToast("पावती PNG फक्त Seed Collection साठी तयार होते.");
+          return;
+        }
+        const blob = await buildSeedReceiptPngBlob(c);
+        if (!blob) return;
+        const safeName = String(c.grower || "Grower").replace(/[^a-zA-Z0-9_-]+/g, "_");
+        const filename = `Kamaksha_Seed_Receipt_${safeName}_${c.recvDate || "Date"}.png`;
+        const file = new File([blob], filename, { type: "image/png" });
+
+        if (shareMode && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: "Kamaksha Agro Services - Seed Collection Receipt",
+              text: "Seed Collection Receipt - " + (c.grower || "")
+            });
+            return;
+          } catch (e) {}
+        }
+
+        // Fallback download PNG
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1000);
+        if (typeof showAppToast === "function") {
+          showAppToast(shareMode ? "PNG पावती डाउनलोड झाली — ती WhatsApp वर Attach करून पाठवा!" : "✅ PNG पावती डाउनलोड झाली!");
+        }
+      }
+
+      document.getElementById("shareReceiptPngBtn")?.addEventListener("click", () => exportActiveReceiptPng(true));
+      document.getElementById("downloadReceiptPngBtn")?.addEventListener("click", () => exportActiveReceiptPng(false));
+
+      // Also expose global helper so Seed Collection row WA button can offer PNG directly
+      window.shareSeedReceiptAsPngById = async function(id) {
+        window.__activePrintCollectionId = id;
+        await exportActiveReceiptPng(true);
+      };
     })();
   </script>
 </body>
